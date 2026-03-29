@@ -8,6 +8,7 @@ app.use(express.json());
 app.use(requireApiKey);
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Bot API running on port ${PORT}`));
-
-connectToWhatsApp();
+app.listen(PORT, () => {
+  console.log(`Bot API running on port ${PORT}`);
+  connectToWhatsApp();
+});

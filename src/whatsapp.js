@@ -13,32 +13,39 @@ let sock = null;
 let isConnected = false;
 
 async function connectToWhatsApp() {
-  const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
+  try {
+    const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
 
-  sock = makeWASocket({
-    auth: state,
-    printQRInTerminal: true,
-  });
+    sock = makeWASocket({
+      auth: state,
+      printQRInTerminal: true,
+    });
 
-  sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', (update) => {
-    const { connection, lastDisconnect } = update;
+    sock.ev.on('connection.update', (update) => {
+      const { connection, lastDisconnect } = update;
 
-    if (connection === 'close') {
-      isConnected = false;
-      const shouldReconnect =
-        new Boom(lastDisconnect?.error)?.output?.statusCode !== DisconnectReason.loggedOut;
+      if (connection === 'close') {
+        isConnected = false;
+        const error = lastDisconnect?.error;
+        const statusCode = error ? new Boom(error).output?.statusCode : undefined;
+        const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
 
-      console.log('Connection closed. Reconnecting:', shouldReconnect);
-      if (shouldReconnect) {
-        setTimeout(connectToWhatsApp, 3000);
+        console.log('Connection closed. Status:', statusCode, '— Reconnecting:', shouldReconnect);
+        if (shouldReconnect) {
+          setTimeout(connectToWhatsApp, 3000);
+        }
+      } else if (connection === 'open') {
+        isConnected = true;
+        console.log('WhatsApp connected!');
       }
-    } else if (connection === 'open') {
-      isConnected = true;
-      console.log('WhatsApp connected!');
-    }
-  });
+    });
+  } catch (err) {
+    console.error('Failed to initialize WhatsApp connection:', err);
+    console.log('Retrying in 5 seconds...');
+    setTimeout(connectToWhatsApp, 5000);
+  }
 }
 
 function getSocket() {
